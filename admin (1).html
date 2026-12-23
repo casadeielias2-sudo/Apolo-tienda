@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>APOLO | Administración</title>
+<style>
+body{margin:0;background:#f5f5f1;color:#151515;font-family:Arial,sans-serif}header{background:#111;color:#f5d400;padding:22px 5%;display:flex;justify-content:space-between;align-items:center}h1{margin:0;letter-spacing:4px}main{max-width:1100px;margin:30px auto;padding:0 18px}.panel{background:white;border:1px solid #ddd;padding:20px;border-radius:12px;margin-bottom:18px}input,button,select{padding:11px;border:1px solid #bbb;border-radius:6px}button{cursor:pointer;font-weight:bold}.yellow{background:#f5d400;border:0}.row{display:flex;gap:8px;flex-wrap:wrap}.order{border:1px solid #ddd;border-radius:9px;padding:15px;margin:12px 0;background:#fff}.muted{color:#666;font-size:13px}.status{font-weight:bold}.items{line-height:1.7}
+</style></head><body>
+<header><h1>APOLO</h1><strong>ADMINISTRACIÓN DE PEDIDOS</strong></header>
+<main>
+<section class="panel" id="login"><h2>Acceso del dueño</h2><p class="muted">Ingresá la clave de administración configurada en el servidor.</p><div class="row"><input id="password" type="password" placeholder="Clave de administrador"><button class="yellow" onclick="login()">INGRESAR</button></div><p id="loginError" class="muted"></p></section>
+<section class="panel" id="dashboard" hidden><div class="row" style="justify-content:space-between;align-items:center"><div><h2>Pedidos recibidos</h2><p class="muted">Los pedidos se guardan en la base de datos del servidor.</p></div><button onclick="loadOrders()">ACTUALIZAR</button></div><div id="orders"></div></section>
+</main>
+<script>
+let key='';
+async function login(){key=document.getElementById('password').value;await loadOrders(true);}
+async function loadOrders(isLogin=false){
+ const res=await fetch('/api/admin/orders',{headers:{'Authorization':'Bearer '+key}});
+ if(!res.ok){document.getElementById('loginError').textContent='Clave incorrecta o servidor no disponible.';return;}
+ document.getElementById('login').hidden=true;document.getElementById('dashboard').hidden=false;
+ const data=await res.json();const root=document.getElementById('orders');
+ if(!data.orders.length){root.innerHTML='<p class="muted">Todavía no hay pedidos.</p>';return;}
+ root.innerHTML=data.orders.map(o=>`<article class="order"><div class="row" style="justify-content:space-between"><strong>Pedido #${o.id} · ${escapeHtml(o.customer_name)}</strong><select onchange="setStatus(${o.id},this.value)"><option ${o.status==='Nuevo'?'selected':''}>Nuevo</option><option ${o.status==='Pendiente'?'selected':''}>Pendiente</option><option ${o.status==='Entregado'?'selected':''}>Entregado</option><option ${o.status==='Cancelado'?'selected':''}>Cancelado</option></select></div><p class="muted">${new Date(o.created_at).toLocaleString('es-AR')} · ${escapeHtml(o.customer_phone)}</p><div class="items">${o.items.map(i=>`${escapeHtml(i.name)} — Talle ${escapeHtml(i.size)} × ${i.quantity}`).join('<br>')}</div><p class="muted">Pago: ${escapeHtml(o.payment_preference)} · Entrega: retiro en persona</p><span class="status">Estado: ${escapeHtml(o.status)}</span></article>`).join('');
+}
+async function setStatus(id,status){await fetch('/api/admin/orders/'+id+'/status',{method:'PATCH',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify({status})});loadOrders();}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+</script></body></html>
